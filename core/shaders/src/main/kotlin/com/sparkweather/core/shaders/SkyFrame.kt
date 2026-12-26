@@ -133,7 +133,12 @@ internal class SkyFrame {
         fog = mix(from.fog, to.fog, k)
         moonPhase = mix(from.moonPhase, to.moonPhase, k)
         clarity = mix(from.clarity, to.clarity, k)
-        discShown = mix(from.discShown, to.discShown, k)
+        // Interrupted swipes and Reduce Motion also switch bodies at zero light.
+        discShown = when {
+            from.discIsSun == to.discIsSun -> mix(from.discShown, to.discShown, k)
+            k < 0.5f -> from.discShown
+            else -> to.discShown
+        }
         glowTop = mix(from.glowTop, to.glowTop, k)
         glowBottom = mix(from.glowBottom, to.glowBottom, k)
         glowCurve = mix(from.glowCurve, to.glowCurve, k)

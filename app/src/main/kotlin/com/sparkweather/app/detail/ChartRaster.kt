@@ -233,12 +233,12 @@ internal class ChartRaster(private val spec: ChartSpec, val width: Int, val heig
         for (i in 0 until min(spec.slots, bars.values.size)) {
             val value = bars.values[i]
             if (value.isNaN() || value <= spec.min) continue
-            val left = i * width / spec.slots
-            val right = (i + 1) * width / spec.slots
+            val left = (bars.edge(i) * width / spec.slots).toInt()
+            val right = (bars.edge(i + 1) * width / spec.slots).toInt()
             val gap = max(1, (right - left) / 4)
             val top = min(rowOf(value), floorRow - 1)
             val color = bars.color(i)
-            val alpha = if (spec.now != null && i + 1 <= spec.now) PAST_ALPHA else 1f
+            val alpha = if (spec.now != null && bars.edge(i + 1) <= spec.now) PAST_ALPHA else 1f
             for (x in left + gap until right) {
                 for (y in top..floorRow) {
                     // Corners of the cap are left out, which rounds the bar in pixels

@@ -362,6 +362,7 @@
     <string name="card_pressure_cd">Тиск %1$s</string>
     <string name="card_pressure_trend_cd">Тиск %1$s, %2$s</string>
 
+    <string name="card_wave_height">ВИСОТА ХВИЛЬ</string>
     <string name="card_wind_map_title">МАПА ВІТРУ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

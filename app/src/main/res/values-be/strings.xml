@@ -374,6 +374,7 @@
     <string name="card_pressure_cd">Ціск %1$s</string>
     <string name="card_pressure_trend_cd">Ціск %1$s, %2$s</string>
 
+    <string name="card_wave_height">ВЫШЫНЯ ХВАЛЬ</string>
     <string name="card_wind_map_title">КАРТА ВЕТРУ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

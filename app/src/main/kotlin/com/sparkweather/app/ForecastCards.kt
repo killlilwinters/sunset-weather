@@ -1,17 +1,11 @@
 package com.sparkweather.app
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -97,10 +96,33 @@ import kotlin.math.roundToInt
 private val CardPadding = 16.dp
 private val HourlyBodyHeight = 131.dp
 
-/** The old tab is gone before the new one comes in, so two sets of figures never overlap. */
-private fun <S> AnimatedContentTransitionScope<S>.tabFade(): ContentTransform =
-    fadeIn(tween(200, delayMillis = 130, easing = FastOutSlowInEasing)) togetherWith
-        fadeOut(tween(130, easing = FastOutSlowInEasing)) using SizeTransform(clip = false) { _, _ -> snap() }
+/** One fade per card. Swap at zero opacity instead of laying out two forecasts during the fade. */
+private class ForecastFade(initial: ForecastTab) {
+    var shown by mutableStateOf(initial)
+    val alpha = Animatable(1f)
+    val layer = Modifier.graphicsLayer { alpha = this@ForecastFade.alpha.value }
+}
+
+@Composable
+private fun rememberForecastFade(target: ForecastTab, daily: Boolean = false): ForecastFade {
+    val fade = remember { ForecastFade(target) }
+    val still = LocalAccessibilityStyle.current.reduceMotion
+    LaunchedEffect(target, still) {
+        if (still) {
+            fade.shown = target
+            fade.alpha.snapTo(1f)
+        } else {
+            if (fade.shown != target) {
+                fade.alpha.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
+                // Don't compose the new strip and all ten daily charts on the same frame.
+                if (daily) withFrameNanos { }
+                fade.shown = target
+            }
+            if (fade.alpha.value < 1f) fade.alpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+        }
+    }
+    return fade
+}
 
 /** An hour of the strip, or the sunrise or sunset between two of them. */
 internal sealed interface StripItem {
@@ -150,13 +172,18 @@ internal fun HourlyForecastCard(
     timezoneId: String,
     useFahrenheit: Boolean,
     windUnit: WindUnit,
-    /** False leaves out the hours beyond the card's edge, see [CityPagePart.HOURS]. Their room is there. */
+    /** Once assembled, keep a few extra hours ready ahead of a horizontal scroll. */
     isWhole: Boolean = true
 ) {
     val scroll = rememberScrollState()
-    val isScrolled by remember(scroll) { derivedStateOf { scroll.value > 0 } }
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val shownHours = if (isWhole || isScrolled) Int.MAX_VALUE else FirstPicture.hours(windowWidth.value)
+    val fade = rememberForecastFade(selectedTab)
+    val firstHours = FirstPicture.hours(windowWidth.value)
+    // HourStrip reserves the full width. Only extend its columns when this strip moves, not
+    // on successive frames in every neighbouring city while the user is paging between them.
+    val columnPx = with(LocalDensity.current) { ForecastChartStyle.COLUMN.dp.roundToPx().coerceAtLeast(1) }
+    val passedHours by remember(scroll, columnPx) { derivedStateOf { scroll.value / columnPx } }
+    val shownHours = firstHours + passedHours + if (isWhole) 3 else 1
     val zone = remember(timezoneId) { zoneOf(timezoneId) }
     val is24Hour = rememberIs24Hour()
     val items = remember(hours, zone, is24Hour) { if (is24Hour) hours.on24HourClock(zone) else hours }
@@ -179,18 +206,16 @@ internal fun HourlyForecastCard(
                     onClickLabel = stringResource(R.string.hourly_open_details_action),
                     onClick = onOpenDetail
                 )
-            if (items.isEmpty()) NoHours(body) else Box(modifier = body.horizontalScroll(scroll)) {
-                AnimatedContent(targetState = selectedTab, transitionSpec = { tabFade() }, label = "hourlyTab") { tab ->
-                    when (tab) {
-                        ForecastTab.CONDITIONS -> ConditionsStrip(
-                            strip = remember(items, sunEvents, epochMinute) { stripOf(items, sunEvents, epochMinute * 60) },
-                            zone = zone,
-                            useFahrenheit = useFahrenheit,
-                            shown = shownHours
-                        )
-                        ForecastTab.PRECIPITATION -> PrecipitationStrip(items, shownHours)
-                        ForecastTab.WIND -> WindStrip(items, windUnit, epochMinute * 60, shownHours)
-                    }
+            if (items.isEmpty()) NoHours(body) else Box(modifier = body.then(fade.layer).horizontalScroll(scroll)) {
+                when (fade.shown) {
+                    ForecastTab.CONDITIONS -> ConditionsStrip(
+                        strip = remember(items, sunEvents, epochMinute) { stripOf(items, sunEvents, epochMinute * 60) },
+                        zone = zone,
+                        useFahrenheit = useFahrenheit,
+                        shown = shownHours
+                    )
+                    ForecastTab.PRECIPITATION -> PrecipitationStrip(items, shownHours)
+                    ForecastTab.WIND -> WindStrip(items, windUnit, epochMinute * 60, shownHours)
                 }
             }
         }
@@ -280,6 +305,7 @@ private fun HourlyHeader(
             onSelect = { onSelectTab(ForecastTab.entries[it]) },
             height = 34.dp,
             refractsSky = true,
+            selectOnArrival = true,
             modifier = Modifier.width(127.dp),
             itemLabel = { tabSpoken[it] }
         ) { index, isSelected ->
@@ -498,8 +524,8 @@ private fun BoxScope.HourDividers(count: Int) {
 private val DividerColour = Color(0x4DDDE7F2)
 
 /**
- * How much of the hours and days a page shows before anything is scrolled. The rest is most of the
- * two cards and is built a frame later each, so that the first frame does not wait for it.
+ * What the hours and days must show on the first frame. The daily rows are completed later;
+ * the hourly strip reserves its full width and builds more columns as the user scrolls.
  */
 internal object FirstPicture {
     /** The strip runs from one side of the window to the other at the most. */
@@ -533,6 +559,7 @@ internal fun TenDayForecastCard(
     isWhole: Boolean = true
 ) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val fade = rememberForecastFade(selectedTab, daily = true)
     val shownDays = if (isWhole) Int.MAX_VALUE else FirstPicture.days(windowHeight.value)
     val isStill = LocalAccessibilityStyle.current.reduceMotion
     // Rows with an icon over its percentage are taller. Read in layout only
@@ -587,6 +614,8 @@ internal fun TenDayForecastCard(
                             }
                         }
                         .padding(horizontal = CardPadding)
+                        // Centre the content at a fixed size while the touch area changes height.
+                        .requiredHeight(if (fade.shown == ForecastTab.CONDITIONS) TallRow else LowRow)
                 ) {
                     if (index >= shownDays) return@Box
                     val typo = PixelTheme.typography
@@ -596,22 +625,15 @@ internal fun TenDayForecastCard(
                         maxLines = 1,
                         modifier = Modifier.align(Alignment.CenterStart).liftPixelText(typo.metricValueLarge)
                     )
-                    AnimatedContent(
-                        targetState = selectedTab,
-                        transitionSpec = { tabFade() },
-                        label = "dayTab",
-                        modifier = Modifier.fillMaxSize()
-                    ) { tab ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
-                            when (tab) {
-                                ForecastTab.CONDITIONS -> ConditionsDay(
-                                    day, scale, if (index == 0) nowC else null, useFahrenheit, labels
-                                )
-                                ForecastTab.PRECIPITATION -> PrecipitationDay(
-                                    day, units, if (index == 0) (dayShare * 12).toInt() else -1
-                                )
-                                ForecastTab.WIND -> WindDay(day, windUnit, windScale, if (index == 0) dayShare else null)
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().then(fade.layer)) {
+                        when (fade.shown) {
+                            ForecastTab.CONDITIONS -> ConditionsDay(
+                                day, scale, if (index == 0) nowC else null, useFahrenheit, labels
+                            )
+                            ForecastTab.PRECIPITATION -> PrecipitationDay(
+                                day, units, if (index == 0) (dayShare * 12).toInt() else -1
+                            )
+                            ForecastTab.WIND -> WindDay(day, windUnit, windScale, if (index == 0) dayShare else null)
                         }
                     }
                 }

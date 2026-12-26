@@ -35,7 +35,8 @@ internal data class WidgetForecast(
     val hours: List<HourSlot>,
     val days: List<DaySlot>,
     /** Set once the data is old enough that its age matters. */
-    val updatedLabel: String?
+    val updatedLabel: String?,
+    val waveHeightM: Float?
 )
 
 private const val StaleAfterMs = 90 * 60_000L
@@ -89,6 +90,7 @@ internal fun widgetForecast(
         isDaylight = isDaylight,
         hours = hours,
         days = days,
+        waveHeightM = shown.waves?.heightAt(nowMs / 1000),
         updatedLabel = if (ageMs >= StaleAfterMs) {
             updatedLabel(snapshot.fetchedAtEpochMs, nowMs, deviceZone, strings, is24Hour)
         } else {

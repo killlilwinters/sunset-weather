@@ -372,6 +372,7 @@
     <string name="card_pressure_cd">Қысым %1$s</string>
     <string name="card_pressure_trend_cd">Қысым %1$s, %2$s</string>
 
+    <string name="card_wave_height">ТОЛҚЫН БИІКТІГІ</string>
     <string name="card_wind_map_title">ЖЕЛ КАРТАСЫ</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

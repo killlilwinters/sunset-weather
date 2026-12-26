@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,66 @@ class MapMorphTest {
     }
 
     @Test
+    fun buildsHiddenPartsOnSeparateFramesBeforeTheyFadeIn() {
+        morph.open(false)
+        var previous = 0
+        run(700) {
+            val parts = morph.controlParts
+            assertTrue(parts in previous..previous + 1)
+            assertEquals(parts > MapControlPart.PINS, morph.hasPins)
+            if (parts > previous) {
+                assertEquals(1f, morph.box.value, 0f)
+                assertEquals(0f, morph.pin.value, 0f)
+                assertEquals(0f, morph.panels.value, 0f)
+            }
+            previous = parts
+        }
+        assertEquals(MapControlPart.COUNT, previous)
+        morph.close(false)
+        run(1200) {
+            val parts = morph.controlParts
+            assertTrue(parts in previous - 1..previous)
+            if (parts < previous) assertEquals(0f, morph.box.value, 0f)
+            previous = parts
+        }
+        assertEquals(0, previous)
+    }
+
+    @Test
+    fun onlyTheOriginalViewCanSeedTheNextOpening() {
+        val pin = PinSpace(0.17, 0.4, "Los Angeles")
+        val key = StageKey(34.05, -118.24, IntSize(1080, 2160), 8, listOf(pin))
+        val screen = Size(1080f, 2160f)
+        assertTrue(key.matches(key.camera, screen, listOf(pin.copy())))
+        assertFalse(key.matches(key.camera.copy(x = 0.2), screen, key.pins))
+        assertFalse(key.matches(key.camera.copy(zoom = 8.0), screen, key.pins))
+        assertFalse(key.matches(key.camera, Size(1080f, 1920f), key.pins))
+        assertFalse(key.matches(key.camera, screen, listOf(pin.copy(y = 0.5))))
+    }
+
+    @Test
+    fun coastalLabelsLeaveRoomForBadgesAndInvalidateTheOldLayout() {
+        val inland = PinSpace(0.17, 0.4, "Los Angeles")
+        val coast = inland.copy(hasWaves = true)
+        val key = StageKey(34.05, -118.24, IntSize(1080, 2160), 8, listOf(inland))
+        assertFalse(key.matches(key.camera, Size(1080f, 2160f), listOf(coast)))
+        assertTrue(coast.bounds(onCard = true)[3] >= 45f + 10f)
+        assertTrue(coast.bounds(onCard = false)[3] >= 24f + 20f)
+        for (card in listOf(true, false)) {
+            assertTrue(coast.bounds(card)[2] > inland.bounds(card)[2])
+        }
+    }
+
+    @Test
+    fun onlyNearbyPinsNeedCompositionEvenAcrossTheDateLine() {
+        fun near(x: Double, y: Double = 0.5) = nearMap(x, y, 0.999, 0.5, 40000.0, 1080f, 2160f, 3f)
+        assertTrue(near(0.001))
+        assertTrue(near(0.98)) // just past the left edge
+        assertFalse(near(0.999, 0.65))
+        assertEquals(1, (0 until 24).count { near(it / 24.0) })
+    }
+
+    @Test
     fun closingStopsTheWeatherAtOnceAndEndsOnTheCard() {
         morph.open(false)
         run(1200)
@@ -100,6 +161,8 @@ class MapMorphTest {
         run(32)
         assertEquals(1f, morph.box.value, 0f)
         assertTrue(morph.fade.value < 0.5f)
+        assertEquals(MapControlPart.COUNT, morph.controlParts)
+        assertTrue(morph.hasPins)
         run(300)
         assertTrue(morph.isCovering && morph.isWeatherDue)
         morph.close(true)

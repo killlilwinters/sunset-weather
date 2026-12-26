@@ -188,6 +188,12 @@ internal class MapFilm(
      * snowflakes are still and nothing flashes.
      */
     fun paint(epochSec: Double, strength: Float, out: Bitmap, effects: MapEffects? = null) {
+        // The card underneath the opening map needs the same bare ground as the shader,
+        // not another interpolation and colour table for an invisible forecast.
+        if (strength <= 0f) {
+            out.setPixels(bare, 0, columns, 0, 0, columns, rows)
+            return
+        }
         val slice = field.slice(epochSec, geometry)
         if (slice == null) {
             out.setPixels(hatched, 0, columns, 0, 0, columns, rows)

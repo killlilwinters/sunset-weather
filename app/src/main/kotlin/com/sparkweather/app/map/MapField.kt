@@ -68,16 +68,6 @@ internal fun paletteOf(layer: WeatherMapLayer, strength: Float): MapPalette {
 
 private const val FADE_STEPS = 8
 
-/** A forecast that says nothing, to draw the ground alone. */
-private val NoWeather: MapFieldSlice by lazy {
-    val empty = Bitmap.createBitmap(intArrayOf(0xFF0000FF.toInt()), 1, 1, Bitmap.Config.ARGB_8888)
-    MapFieldSlice(empty, empty, 0f, Offset(0.5f, 0.5f), 0f)
-}
-
-/** What to give the shader. Null draws the hatching that means no data. */
-internal fun MapField?.sliceToDraw(layer: WeatherMapLayer, timeSec: Double, plate: PlateGeometry, strength: Float): MapFieldSlice? =
-    if (strength <= 0f) NoWeather else this?.takeIf { it.layer == layer }?.slice(timeSec, plate)
-
 /** Every step of one layer as small textures: ramp position, snow share, data present. */
 internal class MapField(val layer: WeatherMapLayer, val grid: WeatherGrid, private val hours: List<Bitmap>) {
     /** Whether any of it falls as snow, which has colours of its own. */

@@ -48,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +94,7 @@ import com.sparkweather.app.detail.UnitsSheet
 import com.sparkweather.app.detail.drawnAboveSheet
 import com.sparkweather.app.map.MapOrigin
 import com.sparkweather.app.map.WeatherMapHost
+import com.sparkweather.app.map.pinSpaces
 import com.sparkweather.app.map.rememberMapMorph
 import com.sparkweather.app.widget.WidgetSync
 import com.sparkweather.core.data.PreferencesRepository
@@ -172,6 +174,9 @@ internal fun Phase1ShowcaseScreen(
     // Fetched forecasts go in; what comes out reads them for the present, see [PresentSnapshots]
     val forecasts = remember { PresentSnapshots(start.snapshots) }
     val snapshotsById = forecasts.shown
+    val mapPins by remember(savedLocations, snapshotsById) {
+        derivedStateOf { pinSpaces(savedLocations, snapshotsById) }
+    }
     var demoOverride by remember { mutableStateOf<WeatherCondition?>(null) }
     // From the lab, for the ice on the glass only: no figure on screen is made up from it
     var labCold by remember { mutableStateOf<LabCold?>(null) }
@@ -331,7 +336,9 @@ internal fun Phase1ShowcaseScreen(
 
     WidgetSync(prefs = prefs, locations = savedLocations, snapshots = snapshotsById)
 
-    val safePage = pagerState.currentPage.coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0))
+    // PagerSky and frost follow the gesture independently. Don't invalidate the whole screen
+    // (including the map and location layers) every time the finger crosses the midpoint.
+    val safePage = pagerState.settledPage.coerceIn(0, savedLocations.lastIndex.coerceAtLeast(0))
     val activeLocation = savedLocations.getOrNull(safePage) ?: DefaultLocations.losAngeles
     val activeSnapshot = snapshotsById[activeLocation.id] ?: remember(activeLocation) { repository.clearSky(activeLocation) }
 
@@ -583,7 +590,7 @@ internal fun Phase1ShowcaseScreen(
                             CityPage(
                                 assembly = assembly,
                                 location = content.location,
-                                locations = savedLocations,
+                                mapPins = mapPins,
                                 snapshot = content.snapshot,
                                 demoOverride = content.demoOverride,
                                 prefs = prefs,

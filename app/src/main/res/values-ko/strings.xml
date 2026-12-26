@@ -371,6 +371,7 @@
     <string name="card_pressure_cd">기압 %1$s</string>
     <string name="card_pressure_trend_cd">기압 %1$s, %2$s</string>
 
+    <string name="card_wave_height">파고</string>
     <string name="card_wind_map_title">바람 지도</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

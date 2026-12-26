@@ -175,13 +175,13 @@ adb shell cmd package compile -m speed -f com.sparkweather.app
 Spark Weather has **no accounts, no analytics, no ads, and no API keys**.
 
 - **Location:** Optional coarse location (`ACCESS_COARSE_LOCATION`) is used only if you enable **My Location**. City names are resolved using Android's on-device Geocoder.
-- **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low.
+- **Open-Meteo:** Requests send only the coordinates of your saved cities (and map lattice points when you open the map) to `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `marine-api.open-meteo.com` (to check for nearby wave forecasts), and `archive-api.open-meteo.com` (when viewing climate Averages), plus search text to `geocoding-api.open-meteo.com` when searching for a city. Forecasts, detail data, climate history, and map grids are cached locally to keep traffic low. Wave forecasts are reused for three hours; an empty marine lookup is cached for a day.
 - **OpenFreeMap:** Viewing the map fetches vector tiles by tile coordinates from `tiles.openfreemap.org`, cached locally on disk.
 - **On-device:** Sun and moon astronomy is calculated locally; airport search uses a bundled offline table. **Open in Maps** hands coordinates to your maps app only when you tap it.
 
 ### Credits
 
-- **[Open-Meteo](https://open-meteo.com/)** — Weather forecasts, air quality (CAMS), ERA5 historical archive, and geocoding (data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); free API for non-commercial use).
+- **[Open-Meteo](https://open-meteo.com/)** — Weather and marine forecasts, air quality (CAMS), ERA5 historical archive, and geocoding (data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); free API for non-commercial use).
 - **[OpenFreeMap](https://openfreemap.org/)** — Vector map tiles ([MIT](https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md)), using the **[OpenMapTiles](https://www.openmaptiles.org/)** schema (© OpenMapTiles, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and **[OpenStreetMap](https://www.openstreetmap.org/copyright)** data (© OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/)).
 - **[commons-suncalc](https://github.com/shred/commons-suncalc)** — On-device sun and moon astronomy ([Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)).
 - **[OurAirports](https://ourairports.com/data/)** — Bundled airport search dataset (Public Domain).

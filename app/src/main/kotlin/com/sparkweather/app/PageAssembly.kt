@@ -36,9 +36,10 @@ internal object CityPagePart {
     const val MORE_HOURS = 3
     const val MORE_DAYS = 4
     const val MAP = 5
+    const val WAVES = 6
 
     /** Air quality, then the rows of square cards, each a part of its own. */
-    const val METRICS = 6
+    const val METRICS = 7
     const val METRIC_ROWS = 6
     const val FOOTER = METRICS + METRIC_ROWS
     const val COUNT = FOOTER + 1

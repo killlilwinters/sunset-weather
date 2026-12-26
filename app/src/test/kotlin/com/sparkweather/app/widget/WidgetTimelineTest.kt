@@ -43,6 +43,31 @@ class WidgetTimelineTest {
     )
 
     @Test
+    fun waveBadgeTracksTheForecastHourAndDisappearsWhenUnavailable() {
+        val first = fetched.withMinute(0).toEpochSecond()
+        val waves = com.sparkweather.core.model.WaveForecast(first * 1000, first, listOf(0.8f, 0f, null))
+        fun waveAt(minutes: Long) = widgetForecast(
+            snapshot.copy(waves = waves), fetched.plusMinutes(minutes).toInstant().toEpochMilli(), 5f, utc, en
+        ).waveHeightM
+        assertNull(at(0).waveHeightM)
+        assertEquals(0.8f, waveAt(19))
+        assertEquals(0f, waveAt(20))
+        assertNull(waveAt(80))
+        assertNull(waveAt(140))
+    }
+
+    @Test
+    fun waveBadgeYieldsToWarningsAndSavedTimesOnTightWidgets() {
+        val row = (250 - 2 * 12) * 3 / 5
+        // 16 px DotGothic: 104 px for the saved time, 96 for the location warning.
+        assertEquals(0, waveBadgeSpace(68, row - 104))
+        assertEquals(0, waveBadgeSpace(68, row - 96))
+        assertEquals(0, waveBadgeSpace(68, 71))
+        assertEquals(72, waveBadgeSpace(68, 72))
+        assertEquals(72, waveBadgeSpace(68, row - 40))
+    }
+
+    @Test
     fun freshDataKeepsFetchedValuesAndShowsNoAge() {
         val forecast = at(10)
         assertEquals(30, forecast.tempC)

@@ -89,17 +89,18 @@ internal class SheetContext(
         }
     }
 
+    fun hourTick(hour: Int): String = if (is24Hour) {
+        String.format(Locale.US, "%02d", hour)
+    } else {
+        DetailSummaries.twelveHour(hour).replace(" ", "")
+    }
+
     fun xTicks(day: DetailDay): List<ChartTick> = buildList {
         var previous = -1
         day.hours.forEachIndexed { index, hour ->
             val local = hour.localHour(zone)
             if (local % 6 == 0 && local != previous) {
-                val label = if (is24Hour) {
-                    String.format(Locale.US, "%02d", local)
-                } else {
-                    DetailSummaries.twelveHour(local).replace(" ", "")
-                }
-                add(ChartTick(index.toFloat(), label))
+                add(ChartTick(index.toFloat(), hourTick(local)))
             }
             previous = local
         }

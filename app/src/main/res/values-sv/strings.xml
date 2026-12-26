@@ -372,6 +372,7 @@
     <string name="card_pressure_cd">Lufttryck %1$s</string>
     <string name="card_pressure_trend_cd">Lufttryck %1$s, %2$s</string>
 
+    <string name="card_wave_height">VÅGHÖJD</string>
     <string name="card_wind_map_title">VINDKARTA</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

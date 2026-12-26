@@ -32,6 +32,7 @@ uniform float uCell;          // Screen px per cell
 uniform float2 uFieldOffset;  // Field texel of cell 0, 0
 uniform float2 uFieldScale;   // Field texels per cell
 uniform float2 uFieldSize;    // Texels
+uniform float uBare;          // The card-to-map transition shows just the ground, not missing data
 uniform float uHourMix;
 uniform float uRampLast;
 uniform float uHasSnow;
@@ -97,6 +98,7 @@ half4 main(float2 fragCoord) {
     // Blue holds a lift that applies to every other cell only: a dithered tint for built-up land
     half lift = shade.g + shade.b * half(checker);
     base += half3(0.55, 0.72, 0.9) * (shade.b * half(checker));
+    if (uBare > 0.5) return half4(base, 1.0);
 
     float2 f = cell * uFieldScale + uFieldOffset;
     float2 onField = step(float2(0.5), f) * step(f, uFieldSize - 0.5);
@@ -276,7 +278,8 @@ class WeatherMapShader {
         anchorX: Float = 0f,
         anchorY: Float = 0f,
         effects: MapEffects? = null,
-        area: Size = size
+        area: Size = size,
+        bare: Boolean = false
     ) {
         bind("uPlate", plate ?: empty, linear = false)
         bind("uRamp", palette.bitmap, linear = false)
@@ -288,6 +291,7 @@ class WeatherMapShader {
         shader.setFloatUniform("uFieldOffset", field?.offset?.x ?: 0f, field?.offset?.y ?: 0f)
         shader.setFloatUniform("uFieldScale", field?.texelsPerCell ?: 0f, field?.texelsPerCell ?: 0f)
         shader.setFloatUniform("uFieldSize", field?.before?.width?.toFloat() ?: 0f, field?.before?.height?.toFloat() ?: 0f)
+        shader.setFloatUniform("uBare", if (bare) 1f else 0f)
         shader.setFloatUniform("uHourMix", field?.hourMix ?: 0f)
         shader.setFloatUniform("uRampLast", palette.bitmap.width - 1f)
         shader.setFloatUniform("uHasSnow", if (palette.hasSnow) 1f else 0f)

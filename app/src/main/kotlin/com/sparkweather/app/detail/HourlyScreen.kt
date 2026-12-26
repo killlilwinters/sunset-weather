@@ -78,7 +78,7 @@ private fun plotHeight(metric: DetailMetric) = when (metric) {
 }
 
 private fun hasTopStrip(metric: DetailMetric) =
-    metric != DetailMetric.PRECIPITATION && metric != DetailMetric.AIR_QUALITY
+    metric != DetailMetric.PRECIPITATION && metric != DetailMetric.AIR_QUALITY && metric != DetailMetric.WAVES
 
 /** Metrics offered by the switcher, in menu order. */
 internal val SwitchableMetrics = listOf(
@@ -99,6 +99,7 @@ internal val DetailMetric.icon: String
         DetailMetric.AVERAGES -> "chart"
         DetailMetric.SUN -> "sunrise"
         DetailMetric.MOON -> "moon"
+        DetailMetric.WAVES -> "wave"
     }
 
 /**
@@ -126,7 +127,9 @@ internal fun HourlyScreen(
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
 
     Spacer(Modifier.height(9.dp))
-    DayStrip(days, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+    DayStrip(days, pager.currentPage, centered = metric == DetailMetric.WAVES) {
+        scope.launch { pager.animateScrollToPage(it) }
+    }
     Text(
         text = fullDate(days.getOrNull(pager.currentPage)?.date ?: "", ctx.strings),
         style = SheetText.date.copy(color = PixelWeatherPalette.TextPrimary),
@@ -171,7 +174,7 @@ internal fun HourlyScreen(
                 DayChart(rememberPage(ctx, metric, shown, feelsLike), metric, scrub)
             }
         }
-        MetricSwitcher(
+        if (metric in SwitchableMetrics) MetricSwitcher(
             metric = metric,
             backdrop = pageLayer,
             backdropOrigin = { pageOrigin },
@@ -211,12 +214,14 @@ internal fun HourlyScreen(
         DetailMetric.VISIBILITY -> VisibilitySections(ctx, day)
         DetailMetric.PRESSURE -> PressureSections(ctx, day)
         DetailMetric.AIR_QUALITY -> AirQualitySections(ctx, day)
+        DetailMetric.WAVES -> WavePeriods(ctx, day)
         DetailMetric.AVERAGES, DetailMetric.SUN, DetailMetric.MOON -> Unit
     }
 }
 
 private fun SheetContext.page(metric: DetailMetric, day: DetailDay, feelsLike: Boolean): HourlyPage =
     when (metric) {
+        DetailMetric.WAVES -> wavePage(day)
         DetailMetric.UV -> uvPage(day)
         DetailMetric.WIND -> windPage(day)
         DetailMetric.PRECIPITATION -> precipitationPage(day)

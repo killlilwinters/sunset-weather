@@ -88,7 +88,9 @@ internal fun MetricDetailSheet(
     }
 
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(location, attempt) { store.requestForecast(location) }
+    if (metric != DetailMetric.WAVES) {
+        LaunchedEffect(location, attempt) { store.requestForecast(location) }
+    }
     if (metric == DetailMetric.AVERAGES) {
         LaunchedEffect(location, attempt) { store.requestClimate(location) }
     }
@@ -114,7 +116,12 @@ internal fun MetricDetailSheet(
     val isSunUp = sun?.isUpAt(nowSec) == true
 
     val forecast = store.forecast(location)
-    val sheetContext = forecast.value?.takeIf { it.days.isNotEmpty() }?.let { data ->
+    val readings = if (metric == DetailMetric.WAVES) {
+        remember(snapshot.waves, location, today) {
+            snapshot.waves?.detailDays(location.id, zone, today)
+        }
+    } else forecast.value
+    val sheetContext = readings?.takeIf { it.days.isNotEmpty() }?.let { data ->
         remember(data, snapshot, units, zone, is24Hour, nowSec, pickers) {
             SheetContext(data, snapshot, units, zone, is24Hour, nowSec, pickers, menus)
         }
@@ -141,6 +148,11 @@ internal fun MetricDetailSheet(
         ) {
             val retry: () -> Unit = { attempt++ }
             when (metric) {
+                DetailMetric.WAVES -> if (sheetContext == null) {
+                    Footnote(stringResource(R.string.hourly_empty))
+                } else {
+                    HourlyScreen(sheetContext, metric, request.dayOffset, windMap = {}, onMetric = {})
+                }
                 DetailMetric.SUN -> {
                     val summaries = remember(units, zone, is24Hour) { DetailSummaries(units, zone, is24Hour) }
                     sun?.let { SunScreen(it, summaries, is24Hour, nowSec) } ?: LoadingSkeleton()

@@ -372,6 +372,7 @@
     <string name="card_pressure_cd">Pressure %1$s</string>
     <string name="card_pressure_trend_cd">Pressure %1$s, %2$s</string>
 
+    <string name="card_wave_height">WAVE HEIGHT</string>
     <string name="card_wind_map_title">WIND MAP</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

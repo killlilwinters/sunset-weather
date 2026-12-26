@@ -22,6 +22,9 @@ private const val DAY_MS = 24 * HOUR_MS
 /** Open-Meteo starts counting anew up to a minute after the full hour or day, each client at its own second. */
 private const val RESET_MARGIN_MS = 61_000L
 
+/** A stored deadline further away than a daily reset means the clock was moved back. */
+internal fun isRequestHeld(untilMs: Long, nowMs: Long) = untilMs - nowMs in 1..DAY_MS + RESET_MARGIN_MS
+
 /** About 5 km: nearer than that it is the same forecast. */
 private const val SAME_PLACE_DEG = 0.05
 
@@ -71,7 +74,7 @@ class RefreshGate {
     fun resume(savedUntilMs: Long, nowMs: Long, save: (untilMs: Long) -> Unit) {
         if (onHold != null) return
         // Further away than any wait: the clock was set back
-        if (ofAll == null && savedUntilMs - nowMs in 1..DAY_MS + RESET_MARGIN_MS) ofAll = Hold(1, savedUntilMs)
+        if (ofAll == null && isRequestHeld(savedUntilMs, nowMs)) ofAll = Hold(1, savedUntilMs)
         onHold = save
     }
 

@@ -183,6 +183,10 @@ internal object Widgets {
                 )
             )
             content.note?.let { append(" $it.") }
+            forecast.waveHeightM?.let { height ->
+                val value = com.sparkweather.app.detail.WaveFormat(strings.locale).height(height)
+                append(' ').append(strings.get(R.string.card_wave_height)).append(' ').append(value)
+            }
             forecast.updatedLabel?.let { append(" $it.") }
             if (forecast.hours.size > 1) {
                 val hoursList = forecast.hours.drop(1).take(5).joinToString { "${it.label} ${temp(it.tempC)}" }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import com.sparkweather.core.data.GridSource
 import com.sparkweather.core.data.GridStatus
 import com.sparkweather.core.data.GridWindow
@@ -23,6 +24,7 @@ import com.sparkweather.core.model.PointSeries
 import com.sparkweather.core.model.SavedLocation
 import com.sparkweather.core.model.WeatherGrid
 import com.sparkweather.core.model.WeatherMapLayer
+import com.sparkweather.core.model.WeatherSnapshot
 import com.sparkweather.core.model.WebMercator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,13 +48,21 @@ internal class WeatherMapAssets private constructor(context: Context) {
     val tiles = BasemapTiles(MapTileSource(context), scope)
     val labels = LabelPainter(context, context.resources.displayMetrics.density)
     val renderer = BasemapRenderer(tiles, labels)
-    private val stages = LruCache<StageKey, MapPlate>(3)
+    private class Stage(val ground: MapPlate, val hasCardLayout: Boolean)
+    private val stages = LruCache<StageKey, Stage>(3)
 
     init {
         scope.launch { grids.pruneDisk() }
     }
 
-    fun stage(key: StageKey): MapPlate? = stages.get(key)
+    fun stage(key: StageKey, forCard: Boolean = false): MapPlate? =
+        stages.get(key)?.takeIf { !forCard || it.hasCardLayout }?.ground
+
+    /** The dock can open before the card ever scrolls into view. Keep that opening picture too,
+     * but never replace a card's carefully placed labels with a full-screen layout. */
+    fun keepOpening(key: StageKey, plate: MapPlate) {
+        if (plate.missing.isEmpty() && stages.get(key) == null) stages.put(key, Stage(plate, hasCardLayout = false))
+    }
 
     /**
      * The plate both the card and the full map around it start from, so one can turn into the other
@@ -62,12 +72,11 @@ internal class WeatherMapAssets private constructor(context: Context) {
     suspend fun prepareStage(
         key: StageKey,
         density: Float,
-        pins: List<PinSpace>,
         card: CardWindow,
         onPreview: (MapPlate) -> Unit
     ): MapPlate = coroutineScope {
         val geometry = key.geometry(density)
-        suspend fun render() = renderer.render(geometry, key.cellPx, density, pins, card)
+        suspend fun render() = renderer.render(geometry, key.cellPx, density, key.pins, card)
         suspend fun load(wanted: List<TileKey>) = wanted.map { async { tiles.load(it) } }.awaitAll()
 
         val scale = geometry.cellsPerWorld * key.cellPx
@@ -80,7 +89,7 @@ internal class WeatherMapAssets private constructor(context: Context) {
             load(plate.missing)
             plate = render()
         }
-        if (plate.missing.isEmpty()) stages.put(key, plate)
+        if (plate.missing.isEmpty()) stages.put(key, Stage(plate, hasCardLayout = true))
         plate
     }
 
@@ -105,21 +114,27 @@ internal data class StageKey(
     val viewport: IntSize,
     val cellPx: Int,
     /** Saved cities: names give way to their pins. */
-    val pins: List<Triple<String, Double, Double>>
+    val pins: List<PinSpace>
 ) {
-    val camera: MapCamera get() = MapCamera(WebMercator.x(longitude), WebMercator.y(latitude), REGIONAL_MAP_ZOOM)
+    val camera = MapCamera(WebMercator.x(longitude), WebMercator.y(latitude), REGIONAL_MAP_ZOOM)
+
+    fun matches(view: MapCamera, size: Size, places: List<PinSpace>): Boolean =
+        view == camera && size == viewport.toSize() && places == pins
 
     fun geometry(density: Float): PlateGeometry = PlateGeometry.around(
         camera, viewport.width.toFloat(), viewport.height.toFloat(), density, cellPx, PLATE_MARGIN
     )
 }
 
-internal fun stageKey(location: SavedLocation, locations: List<SavedLocation>, viewport: IntSize, cellPx: Int) = StageKey(
-    location.latitude, location.longitude, viewport, cellPx, locations.map { Triple(it.name, it.longitude, it.latitude) }
+internal fun stageKey(location: SavedLocation, pins: List<PinSpace>, viewport: IntSize, cellPx: Int) = StageKey(
+    location.latitude, location.longitude, viewport, cellPx, pins
 )
 
-internal fun pinSpaces(locations: List<SavedLocation>): List<PinSpace> =
-    locations.map { PinSpace(WebMercator.x(it.longitude), WebMercator.y(it.latitude), it.name) }
+/** Reserve the badge for the whole playback, even when one forecast hour has a gap. */
+internal fun pinSpaces(locations: List<SavedLocation>, snapshots: Map<String, WeatherSnapshot>): List<PinSpace> =
+    locations.map {
+        PinSpace(WebMercator.x(it.longitude), WebMercator.y(it.latitude), it.name, !snapshots[it.id]?.waves?.metres.isNullOrEmpty())
+    }
 
 /** Spare ground on every side, as a share of the screen. */
 private const val PLATE_MARGIN = 0.28f
@@ -149,17 +164,17 @@ internal class WeatherMapState(
     private val density: Float,
     val cellPx: Int,
     start: SavedLocation,
-    /** The screen, and the ground already drawn for it, so that the first frame has a map. */
-    screen: Size,
-    private val stage: MapPlate?
+    /** The screen and saved places at the instant the map opened. */
+    private val opening: StageKey
 ) {
+    private val stage = assets.stage(opening)
     var centerX by mutableDoubleStateOf(WebMercator.x(start.longitude))
         private set
     var centerY by mutableDoubleStateOf(WebMercator.y(start.latitude))
         private set
     var zoom by mutableDoubleStateOf(REGIONAL_MAP_ZOOM)
         private set
-    var viewport by mutableStateOf(screen)
+    var viewport by mutableStateOf(opening.viewport.toSize())
     /** While true the plate is only stretched, not redrawn for every zoom step. */
     var isMoving by mutableStateOf(false)
     /** While a finger is on the map, the forecast on it stays as it is, see [maintainForecast]. */
@@ -272,12 +287,12 @@ internal class WeatherMapState(
         val pending = HashSet<TileKey>()
         val isStaged = plate != null
         var drawnRevision = if (isStaged) tileRevision else -1
-        var drawnPins = if (isStaged) pins() else emptyList()
+        var drawnPins = if (isStaged) opening.pins else emptyList()
         snapshotFlow { View(camera, viewport, isMoving, tileRevision, pins()) }.conflate().collect { view ->
             if (view.viewport.width <= 0f) return@collect
             val current = plate
             val isCurrent = current != null && view.revision == drawnRevision &&
-                view.pins.map { it.name } == drawnPins.map { it.name } &&
+                view.pins == drawnPins &&
                 !needsNewPlate(current.geometry, view.camera, view.viewport, view.moving)
             if (isCurrent) return@collect
             val geometry = PlateGeometry.around(
@@ -288,6 +303,9 @@ internal class WeatherMapState(
             drawnRevision = view.revision
             drawnPins = view.pins
             if (next.missing.isEmpty()) {
+                if (!isStaged && opening.matches(view.camera, view.viewport, view.pins)) {
+                    assets.keepOpening(opening, next)
+                }
                 isBasemapMissing = false
             } else {
                 next.missing.filter(pending::add).forEach { key ->

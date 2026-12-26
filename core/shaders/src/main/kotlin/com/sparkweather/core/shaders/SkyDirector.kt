@@ -86,6 +86,13 @@ internal class SkyDirector {
     /** True while the sky is not simply that of one scene. */
     val isChanging: Boolean get() = from != to || !settleStart.isNaN()
 
+    /** A fast-moving disc needs a fresh picture on every display frame, including after release. */
+    val crossesHorizon: Boolean get() {
+        val a = from ?: return false
+        val b = to ?: return false
+        return SkyDisc.isMoon(a) != SkyDisc.isMoon(b)
+    }
+
     /** True if the sky at rest is [scene]'s. */
     fun isAt(scene: WeatherSceneState): Boolean = !isChanging && to == scene
 

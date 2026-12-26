@@ -63,8 +63,15 @@ internal class SkyTransition {
         out.hasLightning = false
         val canBeClear = mix(flag(SkyDisc.isCalledNight(x)), flag(SkyDisc.isCalledNight(y)), clouds)
         out.clarity = nightClarity(canBeClear, out.solarElevationDeg, out.cloudCover)
-        out.discShown = mix(flag(SkyDisc.isShown(x)), flag(SkyDisc.isShown(y)), clouds)
         placeDisc(x, y, light, out)
+        // Clouds can fade a shared disc. At sunset the bodies trade while dark, so the
+        // incoming moon must never inherit visibility from a sunny afternoon (or vice versa).
+        out.discShown = if (SkyDisc.isMoon(x) == SkyDisc.isMoon(y)) {
+            mix(flag(SkyDisc.isShown(x)), flag(SkyDisc.isShown(y)), clouds)
+        } else {
+            val source = if (out.discIsSun == SkyDisc.isMoon(x)) y else x
+            flag(SkyDisc.isShown(source))
+        }
 
         // Between the two: the clearer sky's weather in the other sky's light
         val xGlow = glowOf(x, x.solarElevationDeg)

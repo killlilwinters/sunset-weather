@@ -67,7 +67,20 @@ internal const val LINE_WIDTH = 5f
  */
 internal class ChartFill(val stops: IntArray, val absolute: Boolean = false)
 
-internal class ChartBars(val values: FloatArray, val color: (Int) -> Int)
+/** Optional edges, in plot slots, for samples clipped by a local midnight between UTC hours. */
+internal class ChartBars(val values: FloatArray, private val edges: FloatArray? = null, val color: (Int) -> Int) {
+    fun edge(index: Int): Float = edges?.get(index) ?: index.toFloat()
+
+    fun indexAt(position: Float): Int {
+        val found = edges?.binarySearch(position) ?: position.toInt()
+        return (if (found < 0) -found - 2 else found).coerceIn(values.indices)
+    }
+
+    fun centreAt(position: Float): Float {
+        val i = indexAt(position)
+        return (edge(i) + edge(i + 1)) / 2f
+    }
+}
 
 internal class ChartBand(val lower: FloatArray, val upper: FloatArray, val fill: ChartFill)
 

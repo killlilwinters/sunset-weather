@@ -371,6 +371,7 @@
     <string name="card_pressure_cd">气压 %1$s</string>
     <string name="card_pressure_trend_cd">气压 %1$s，%2$s</string>
 
+    <string name="card_wave_height">浪高</string>
     <string name="card_wind_map_title">风力地图</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

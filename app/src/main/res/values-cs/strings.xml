@@ -374,6 +374,7 @@
     <string name="card_pressure_cd">Tlak %1$s</string>
     <string name="card_pressure_trend_cd">Tlak %1$s, %2$s</string>
 
+    <string name="card_wave_height">VÝŠKA VLN</string>
     <string name="card_wind_map_title">MAPA VĚTRU</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

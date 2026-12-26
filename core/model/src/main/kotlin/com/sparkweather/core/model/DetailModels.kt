@@ -3,7 +3,7 @@ package com.sparkweather.core.model
 import kotlinx.serialization.Serializable
 
 enum class DetailMetric {
-    CONDITIONS, UV, WIND, PRECIPITATION, HUMIDITY, VISIBILITY, PRESSURE, AIR_QUALITY, AVERAGES, SUN, MOON
+    CONDITIONS, UV, WIND, PRECIPITATION, HUMIDITY, VISIBILITY, PRESSURE, AIR_QUALITY, AVERAGES, SUN, MOON, WAVES
 }
 
 /** [dayOffset] is relative to today in the location's timezone: 0 = today, -1 = yesterday. */
@@ -29,7 +29,8 @@ data class HourPoint(
     val dewPointC: Float? = null,
     val visibilityKm: Float? = null,
     val pressureHpa: Float? = null,
-    val europeanAqi: Int? = null
+    val europeanAqi: Int? = null,
+    val waveHeightM: Float? = null
 )
 
 /** [date] is ISO yyyy-MM-dd, local to the location. [hours] can have 23 or 25 entries on DST days. */

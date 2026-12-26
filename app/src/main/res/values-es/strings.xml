@@ -373,6 +373,7 @@
     <string name="card_pressure_cd">Presión %1$s</string>
     <string name="card_pressure_trend_cd">Presión %1$s, %2$s</string>
 
+    <string name="card_wave_height">ALTURA DE LAS OLAS</string>
     <string name="card_wind_map_title">MAPA DE VIENTO</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

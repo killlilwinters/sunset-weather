@@ -141,7 +141,8 @@ data class WeatherSnapshot(
      * The fetched current conditions were too old to show, so [current] comes from the stored
      * forecast. Set only on a snapshot read for a later moment, which is never stored.
      */
-    val isOutdated: Boolean = false
+    val isOutdated: Boolean = false,
+    val waves: WaveForecast? = null
 ) {
     fun toSceneState(lightningFlash: Float = 0f): WeatherSceneState = WeatherSceneState(
         condition = current.condition,
@@ -153,6 +154,28 @@ data class WeatherSnapshot(
         moonPhase = astronomy.moonPhase,
         dayProgress = WeatherSceneState.dayProgress(astronomy.sunriseEpochSec, astronomy.sunsetEpochSec, astronomy.nowEpochSec)
     )
+}
+
+/** Keep both ends of a marine lookup: GPS drift must not move either end of the cached query. */
+@Serializable
+data class MarineSite(val latitude: Double, val longitude: Double, val seaLatitude: Double, val seaLongitude: Double)
+
+/** Hourly significant wave height in metres. An empty series caches a negative coastal lookup. */
+@Serializable
+data class WaveForecast(
+    val checkedAtMs: Long,
+    val startEpochSec: Long,
+    val metres: List<Float?>,
+    val site: MarineSite? = null
+) {
+    /** Age is wall time, never the hour the user scrubbed to on the map. */
+    val expiresAtMs: Long get() = checkedAtMs + (if (metres.isEmpty()) 24 else 3) * 3_600_000L
+    fun isFreshAt(nowMs: Long): Boolean = nowMs in checkedAtMs until expiresAtMs
+
+    fun heightAt(epochSec: Long): Float? {
+        if (epochSec < startEpochSec) return null
+        return metres.getOrNull(((epochSec - startEpochSec) / 3600L).toInt())
+    }
 }
 
 @Serializable

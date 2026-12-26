@@ -4,6 +4,7 @@ import com.sparkweather.core.data.GridWindow
 import com.sparkweather.core.model.GridVariable
 import com.sparkweather.core.model.WeatherGrid
 import com.sparkweather.core.model.WebMercator
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
@@ -21,6 +22,17 @@ internal data class MapCamera(val x: Double, val y: Double, val zoom: Double)
 
 internal fun pixelsPerWorld(zoom: Double, density: Float): Double =
     WebMercator.WORLD_DP * density * 2.0.pow(zoom)
+
+/** Precompose pins just outside the viewport so a pan can bring them in without a blank frame.
+ * Allow for the tall selected bubble, name and wave badge, including across the date line. */
+internal fun nearMap(
+    x: Double, y: Double, centreX: Double, centreY: Double, scale: Double,
+    width: Float, height: Float, density: Float
+): Boolean {
+    val padding = 160f * density
+    return abs(y - centreY) * scale <= height / 2 + padding &&
+        abs(WebMercator.nearestCopy(x, centreX) - centreX) * scale <= width / 2 + padding
+}
 
 /** Map pixels are two app pixels wide: lines one cell thick stay visible on a dense screen. */
 internal fun mapCellPx(pixelSizePx: Float): Int = (pixelSizePx * 2f).roundToInt().coerceIn(2, 8)

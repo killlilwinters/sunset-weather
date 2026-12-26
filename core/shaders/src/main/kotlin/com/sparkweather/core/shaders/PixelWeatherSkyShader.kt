@@ -76,13 +76,15 @@ float hash21(float2 p) {
 }
 
 float noise2(float2 p) {
-    float2 i = floor(p);
+    // Finish corner offsets in integer space. Mali can otherwise distribute the hash
+    // multiply over (i + 1), rounding the same corner differently in adjacent cells.
+    int2 i = int2(floor(p));
     float2 f = fract(p);
     float2 u = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i);
-    float b = hash21(i + float2(1.0, 0.0));
-    float c = hash21(i + float2(0.0, 1.0));
-    float d = hash21(i + float2(1.0, 1.0));
+    float a = hash21(float2(i));
+    float b = hash21(float2(i + int2(1, 0)));
+    float c = hash21(float2(i + int2(0, 1)));
+    float d = hash21(float2(i + int2(1, 1)));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 

@@ -62,10 +62,11 @@ internal class ScrubState {
 
     val isActive: Boolean get() = position >= 0f
 
-    fun move(newFraction: Float, slots: Int, view: View) {
+    fun move(newFraction: Float, slots: Int, view: View, bars: ChartBars? = null) {
         // Stops a hair short of the end, which belongs to the next day
         val moved = (newFraction * slots).coerceIn(0f, slots - 0.01f)
-        if (floor(moved) != floor(position)) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        fun slot(at: Float) = bars?.indexAt(at) ?: at.toInt()
+        if (!isActive || slot(moved) != slot(position)) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         fraction = newFraction
         position = moved
     }
@@ -122,7 +123,7 @@ internal fun PixelChart(
                         if (!awaitHold(down.id, down.position, viewConfiguration.touchSlop)) {
                             return@awaitEachGesture
                         }
-                        fun moveTo(x: Float) = scrub.move((x / plotWidth).coerceIn(0f, 1f), currentSpec.slots, view)
+                        fun moveTo(x: Float) = scrub.move((x / plotWidth).coerceIn(0f, 1f), currentSpec.slots, view, currentSpec.bars)
                         moveTo(down.position.x)
                         try {
                             while (true) {
@@ -305,7 +306,7 @@ private fun DrawScope.drawCrosshair(
     rule: ClosedFloatingPointRange<Float>
 ) {
     // A bar stands for its whole hour
-    val at = if (spec.bars != null) floor(position) + 0.5f else position
+    val at = spec.bars?.centreAt(position) ?: position
     val x = raster.columnOf(at) * cell
     drawRect(Color.White, Offset(x, rule.start), Size(cell, rule.endInclusive - rule.start))
     val main = spec.lines.lastOrNull { it.tracked }

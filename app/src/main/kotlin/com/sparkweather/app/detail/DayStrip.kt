@@ -39,7 +39,7 @@ private val StripInset = 8.dp
 
 /** Yesterday and the forecast days, with the selected one ringed. */
 @Composable
-internal fun DayStrip(days: List<DetailDay>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun DayStrip(days: List<DetailDay>, selected: Int, centered: Boolean = false, onSelect: (Int) -> Unit) {
     val scroll: ScrollState = rememberScrollState()
     val density = LocalDensity.current
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -55,7 +55,8 @@ internal fun DayStrip(days: List<DetailDay>, selected: Int, onSelect: (Int) -> U
                 scroll.animateScrollTo((left + itemPx + insetPx - viewport).roundToInt())
             }
         }
-        Row(modifier = Modifier.horizontalScroll(scroll).padding(horizontal = StripInset)) {
+        val inset = if (centered) maxOf(StripInset, (maxWidth - DayPitch * days.size) / 2) else StripInset
+        Row(modifier = Modifier.horizontalScroll(scroll).padding(horizontal = inset)) {
             days.forEachIndexed { index, day ->
                 DayCell(day, index == selected, Modifier.width(DayPitch)) { onSelect(index) }
             }

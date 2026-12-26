@@ -75,6 +75,21 @@ class OpenMeteoClient(
             json.decodeFromString(OpenMeteoForecastDto.serializer(), body)
         }
 
+    internal suspend fun fetchMarine(latitude: Double, longitude: Double): MarineForecast =
+        withContext(Dispatchers.IO) {
+            val url = "https://marine-api.open-meteo.com/v1/marine".toHttpUrl().newBuilder()
+                .addQueryParameter("latitude", latitude.toString())
+                .addQueryParameter("longitude", longitude.toString())
+                .addQueryParameter("cell_selection", "sea")
+                .addQueryParameter("hourly", "wave_height")
+                .addQueryParameter("timeformat", "unixtime")
+                // UTC samples need padding on both sides for five full local calendar days.
+                .addQueryParameter("past_days", "1")
+                .addQueryParameter("forecast_days", "6")
+                .build()
+            json.decodeFromString(MarineForecast.serializer(), executeGet(url.toString(), timeoutSeconds = 3))
+        }
+
     suspend fun fetchAirQuality(latitude: Double, longitude: Double): AirQualityInfo? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -130,12 +145,14 @@ class OpenMeteoClient(
             }
         }
 
-    private fun executeGet(url: String): String {
+    private fun executeGet(url: String, timeoutSeconds: Long? = null): String {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .build()
-        httpClient.newCall(req).execute().use { resp ->
+        val call = httpClient.newCall(req)
+        if (timeoutSeconds != null) call.timeout().timeout(timeoutSeconds, TimeUnit.SECONDS)
+        call.execute().use { resp ->
             if (!resp.isSuccessful) {
                 val body = runCatching { resp.body?.string() }.getOrNull().orEmpty()
                 throw openMeteoError(resp.code, req.url.host, body, resp.header("Retry-After"))

@@ -373,6 +373,7 @@
     <string name="card_pressure_cd">Spiediens %1$s</string>
     <string name="card_pressure_trend_cd">Spiediens %1$s, %2$s</string>
 
+    <string name="card_wave_height">VIĻŅU AUGSTUMS</string>
     <string name="card_wind_map_title">VĒJA KARTE</string>
 
     <!-- Short sentences at the foot of the square metric cards -->

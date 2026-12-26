@@ -80,12 +80,29 @@ class SkyTransitionTest {
                     assertTrue(what, hypot(now.discX - before.discX, now.discY - before.discY) < 0.02f)
                 }
                 for (i in x.indices) {
-                    if (i == 13 || i == 18 || (i == 10 || i == 11) && before.discIsSun != now.discIsSun) continue
+                    // Position and visibility belong to the body, which only switches in darkness.
+                    if (i == 13 || i == 18 || (i == 10 || i == 11 || i == 14) && before.discIsSun != now.discIsSun) continue
                     // The light of the sun or moon and the dark of a clear night come and go within
                     // a short part of the way: steep, but in many steps
                     assertTrue("$what, number $i: ${x[i]} ${y[i]}", abs(x[i] - y[i]) < if (i == 12 || i == 9) 0.08f else 0.03f)
                 }
                 before = now
+            }
+        }
+    }
+
+    @Test
+    fun hiddenMoonNeverBorrowsTheSunsVisibility() {
+        val sun = WeatherCondition.CLEAR_DAY.toSceneState()
+        val night = WeatherCondition.CLEAR_NIGHT.toSceneState().copy(cloudCover = 0.95f)
+        for ((a, b) in listOf(sun to night, night to sun)) {
+            val start = at(a, b, 0f)
+            val end = at(a, b, 1f)
+            for (p in steps()) {
+                val plain = SkyFrame().apply { setBetween(start, end, p) }
+                for (frame in listOf(at(a, b, p), plain)) {
+                    assertEquals("at $p", if (frame.discIsSun) 1f else 0f, frame.discShown, 0f)
+                }
             }
         }
     }
@@ -126,6 +143,17 @@ class SkyTransitionTest {
         val sunUp = firstBack { it.discIsSun }
         assertTrue("$dry $clearing $sunUp", dry <= clearing && clearing < sunUp)
         for (p in steps()) assertFalse(at(a, b, p).hasLightning && p < 1f)
+    }
+
+    @Test
+    fun highNoonSunClimbsOverSeveralFramesEvenOnAFastSwipe() {
+        val day = WeatherCondition.CLEAR_DAY.toSceneState().copy(solarElevationDeg = 80f)
+        val night = WeatherCondition.CLEAR_NIGHT.toSceneState().copy(solarElevationDeg = -25f)
+        val frames = (0..30).map { at(night, day, it / 30f) }.filter { it.discIsSun }
+        assertTrue(frames.size >= 12)
+        for ((a, b) in frames.zipWithNext()) {
+            assertTrue("${a.discY} to ${b.discY}", abs(a.discY - b.discY) < 0.09f)
+        }
     }
 
     @Test

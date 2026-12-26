@@ -89,6 +89,7 @@ fun WeatherSnapshot.readAt(
         ?: return copy(
             isLive = false,
             isOutdated = true,
+            waves = null,
             current = unknownCurrent(astronomy),
             astronomy = astronomy,
             sunEvents = sunEvents,
@@ -131,6 +132,7 @@ fun WeatherSnapshot.readAt(
 
     return copy(
         isOutdated = !moment.isCurrentFresh,
+        waves = waves?.takeIf { it.isFreshAt(nowMs) },
         current = shown,
         astronomy = astronomy,
         sunEvents = sunEvents,
@@ -146,7 +148,8 @@ fun WeatherSnapshot.millisUntilReadingChanges(nowMs: Long): Long {
     val now = Instant.ofEpochMilli(nowMs).atZone(zoneOrUtc(location.timezoneId))
     val nextHour = now.truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant().toEpochMilli() - nowMs
     val untilStale = fetchedAtEpochMs + CURRENT_VALID_MS - nowMs
-    return if (untilStale > 0) minOf(nextHour, untilStale) else nextHour
+    val untilMarineExpiry = waves?.let { it.expiresAtMs - nowMs } ?: nextHour
+    return minOf(nextHour, if (untilStale > 0) untilStale else nextHour, if (untilMarineExpiry > 0) untilMarineExpiry else nextHour)
 }
 
 /** The stored forecast for the hour [index], as the current conditions. What it lacks stays null. */

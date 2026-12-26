@@ -255,7 +255,23 @@ internal class MapPlate(
 internal class CardWindow(val x: Double, val y: Double, val widthPx: Float, val heightPx: Float)
 
 /** Screen space that labels must leave free around a pin. */
-internal class PinSpace(val x: Double, val y: Double, val name: String)
+internal data class PinSpace(val x: Double, val y: Double, val name: String, val hasWaves: Boolean = false) {
+    /** In dp from the marked spot. The card badge is centred 45 dp below the dot; a pin's
+     * badge sits below its name. Leave room for both the icon and the localised reading. */
+    fun bounds(onCard: Boolean): FloatArray = when {
+        onCard && hasWaves -> CARD_WITH_WAVES
+        onCard -> CARD_DOT
+        hasWaves -> PIN_WITH_WAVES
+        else -> MAP_PIN
+    }
+
+    private companion object {
+        val MAP_PIN = floatArrayOf(-34f, -66f, 34f, 24f)
+        val PIN_WITH_WAVES = floatArrayOf(-49f, -80f, 49f, 51f)
+        val CARD_DOT = floatArrayOf(-26f, -15f, 26f, 30f)
+        val CARD_WITH_WAVES = floatArrayOf(-49f, -15f, 49f, 59f)
+    }
+}
 
 internal class BasemapRenderer(private val tiles: BasemapTiles, private val labels: LabelPainter) {
     private val fill = Paint().apply { isAntiAlias = false; style = Paint.Style.FILL }
@@ -307,10 +323,11 @@ internal class BasemapRenderer(private val tiles: BasemapTiles, private val labe
                 geometry = geometry,
                 bitmap = bitmap,
                 texture = bitmap.copy(Bitmap.Config.HARDWARE, false) ?: bitmap,
-                labels = place(geometry, placed, cellPx, density, pins.map { it.x to it.y }, MAP_PIN, pins.map { it.name }),
+                labels = place(geometry, placed, cellPx, density, pins, pins.map { it.name }),
                 missing = missing.distinct(),
                 cardLabels = card?.let {
-                    place(geometry, placed, cellPx, density, listOf(it.x to it.y), CARD_DOT, emptyList(), it)
+                    val centre = pins.firstOrNull { pin -> pin.x == it.x && pin.y == it.y } ?: PinSpace(it.x, it.y, "")
+                    place(geometry, placed, cellPx, density, listOf(centre), emptyList(), it)
                 }.orEmpty()
             )
         }
@@ -358,9 +375,7 @@ internal class BasemapRenderer(private val tiles: BasemapTiles, private val labe
         tiles: List<Pair<BasemapTile, TileKey>>,
         cellPx: Int,
         density: Float,
-        pins: List<Pair<Double, Double>>,
-        /** What a pin covers, in dp from the spot it marks: left, top, right, bottom. */
-        pinBox: FloatArray,
+        pins: List<PinSpace>,
         hidden: List<String>,
         card: CardWindow? = null
     ): List<PlacedLabel> {
@@ -383,9 +398,9 @@ internal class BasemapRenderer(private val tiles: BasemapTiles, private val labe
         fun box(x: Float, y: Float, dp: FloatArray) = floatArrayOf(
             x + dp[0] * density, y + dp[1] * density, x + dp[2] * density, y + dp[3] * density
         )
-        pins.forEach { (pinX, pinY) ->
-            val x = px(WebMercator.nearestCopy(pinX, (geometry.left + geometry.right) / 2), geometry.left)
-            taken.add(box(x, px(pinY, geometry.top), pinBox))
+        pins.forEach { pin ->
+            val x = px(WebMercator.nearestCopy(pin.x, (geometry.left + geometry.right) / 2), geometry.left)
+            taken.add(box(x, px(pin.y, geometry.top), pin.bounds(onCard = card != null)))
         }
         val window = card?.let {
             val x = px(it.x, geometry.left)
@@ -439,8 +454,6 @@ internal class BasemapRenderer(private val tiles: BasemapTiles, private val labe
     }
 
     private companion object {
-        val MAP_PIN = floatArrayOf(-34f, -66f, 34f, 24f)
-        val CARD_DOT = floatArrayOf(-26f, -15f, 26f, 30f)
         /** From the card's lower left corner: where it says which hour it shows. */
         val CARD_TIME = floatArrayOf(0f, -26f, 86f, 0f)
     }

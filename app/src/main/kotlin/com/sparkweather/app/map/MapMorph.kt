@@ -110,10 +110,11 @@ internal object MapControlPart {
     const val CLOSE = 0
     const val LAYERS = 1
     const val LIST = 2
-    const val LEGEND = 3
-    const val TIMELINE = 4
-    const val REST = 5
-    const val COUNT = 6
+    const val PINS = 3
+    const val LEGEND = 4
+    const val TIMELINE = 5
+    const val REST = 6
+    const val COUNT = 7
 }
 
 /**
@@ -164,6 +165,7 @@ internal class MapMorph(private val scope: CoroutineScope) {
      */
     var controlParts by mutableIntStateOf(0)
         private set
+    val hasPins by derivedStateOf { controlParts > MapControlPart.PINS }
 
     /** Called with every value of the box, in the frame that shows it. */
     var onBox: (Float) -> Unit = {}
